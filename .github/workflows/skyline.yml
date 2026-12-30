@@ -1,0 +1,40 @@
+# Redraws the "My year on GitHub" picture once a day.
+# The result goes to the "output" branch, so main keeps a clean history.
+name: Redraw skyline
+
+on:
+  schedule:
+    - cron: "23 19 * * *" # 00:23 in Pakistan
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/skyline.py
+      - scripts/svgkit.py
+      - .github/workflows/skyline.yml
+
+permissions:
+  contents: write
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Draw the skyline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/skyline.py --user "$GITHUB_REPOSITORY_OWNER" --out dist
+
+      - name: Publish to the output branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          git init --quiet --initial-branch=output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add skyline.svg skyline-mobile.svg
+          git commit --quiet --message "Redraw skyline"
+          git push --quiet --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
